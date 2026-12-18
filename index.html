@@ -155,6 +155,17 @@
   .cal .pts{display:flex;gap:3px;height:6px}
   .cal .pts i{width:6px;height:6px;border-radius:50%}
   .calDia{margin-top:12px}
+  /* Tarjetas plegables */
+  .grid .card>h2{cursor:pointer;user-select:none;border-radius:8px;transition:margin .35s ease}
+  .grid .card>h2:focus-visible{outline:2px solid var(--sky);outline-offset:4px}
+  .flecha{display:inline-block;margin-left:6px;transition:transform .35s ease;color:var(--mut);font-size:14px}
+  .plie{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .4s ease,opacity .3s ease}
+  .plie>div{overflow:hidden;min-height:0}
+  .card.plegada{align-self:start}
+  .card.plegada>h2{margin-bottom:0}
+  .card.plegada .plie{grid-template-rows:0fr;opacity:0}
+  .card.plegada .flecha{transform:rotate(-90deg)}
+  @media (prefers-reduced-motion:reduce){.plie,.flecha,.grid .card>h2{transition:none}}
   svg{display:block;max-width:100%}
   svg text{fill:var(--dim);font-size:10px;font-family:inherit}
   footer{margin-top:22px;color:var(--dim);font-size:12px;text-align:center}
@@ -788,7 +799,7 @@ async function pintaTiempo(){
   const msg = t => $('copiaMsg').textContent = t;
   $('exportar').addEventListener('click', () => {
     const datos = {};
-    for (const k of ['mivida.habitos', 'mivida.hechos', 'mivida.modo', 'mivida.presupuesto', 'mivida.listaHabitos', 'mivida.meses', 'mivida.gastos', 'mivida.vencimientos', 'mivida.eventos', 'mivida.salud', 'mivida.nombre']) datos[k] = leer(k, null);
+    for (const k of ['mivida.habitos', 'mivida.hechos', 'mivida.modo', 'mivida.presupuesto', 'mivida.listaHabitos', 'mivida.meses', 'mivida.gastos', 'mivida.vencimientos', 'mivida.eventos', 'mivida.salud', 'mivida.nombre', 'mivida.plegadas']) datos[k] = leer(k, null);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], {type:'application/json'}));
     a.download = `mivida-copia-${fCorta(HOY).replaceAll('/', '-')}.json`;
@@ -799,13 +810,32 @@ async function pintaTiempo(){
     const f = e.target.files[0]; if (!f) return;
     try {
       const datos = JSON.parse(await f.text());
-      const ok = datos && typeof datos === 'object' && !Array.isArray(datos) && ['mivida.habitos', 'mivida.hechos', 'mivida.modo', 'mivida.presupuesto', 'mivida.listaHabitos', 'mivida.meses', 'mivida.gastos', 'mivida.vencimientos', 'mivida.eventos', 'mivida.salud', 'mivida.nombre'].some(k => k in datos) && (Array.isArray(datos['mivida.hechos']) || datos['mivida.hechos'] == null)
+      const ok = datos && typeof datos === 'object' && !Array.isArray(datos) && ['mivida.habitos', 'mivida.hechos', 'mivida.modo', 'mivida.presupuesto', 'mivida.listaHabitos', 'mivida.meses', 'mivida.gastos', 'mivida.vencimientos', 'mivida.eventos', 'mivida.salud', 'mivida.nombre', 'mivida.plegadas'].some(k => k in datos) && (Array.isArray(datos['mivida.hechos']) || datos['mivida.hechos'] == null)
         && (datos['mivida.habitos'] == null || (typeof datos['mivida.habitos'] === 'object' && !Array.isArray(datos['mivida.habitos'])));
       if (!ok) throw new Error();
-      for (const k of ['mivida.habitos', 'mivida.hechos', 'mivida.modo', 'mivida.presupuesto', 'mivida.listaHabitos', 'mivida.meses', 'mivida.gastos', 'mivida.vencimientos', 'mivida.eventos', 'mivida.salud', 'mivida.nombre']) if (datos[k] != null) guardar(k, datos[k]);
+      for (const k of ['mivida.habitos', 'mivida.hechos', 'mivida.modo', 'mivida.presupuesto', 'mivida.listaHabitos', 'mivida.meses', 'mivida.gastos', 'mivida.vencimientos', 'mivida.eventos', 'mivida.salud', 'mivida.nombre', 'mivida.plegadas']) if (datos[k] != null) guardar(k, datos[k]);
       location.reload();
     } catch { msg('Ese archivo no es una copia de MiVida. No he cambiado nada.'); }
     e.target.value = '';
+  });
+}
+// ---------- Tarjetas plegables: toca el título; se recuerda en este navegador ----------
+{
+  let plegadas = leer('mivida.plegadas', []);
+  document.querySelectorAll('.grid > .card').forEach(card => {
+    const h = card.querySelector(':scope > h2'), nombre = h.querySelector('.ico').textContent.trim();
+    const plie = document.createElement('div'), dentro = document.createElement('div');
+    plie.className = 'plie'; plie.append(dentro);
+    while (h.nextSibling) dentro.append(h.nextSibling);
+    card.append(plie);
+    h.querySelector('.ico').insertAdjacentHTML('beforeend', '<span class="flecha" aria-hidden="true">▾</span>');
+    h.tabIndex = 0; h.setAttribute('role', 'button');
+    const pon = pl => { card.classList.toggle('plegada', pl); h.setAttribute('aria-expanded', !pl); dentro.inert = pl; };
+    pon(plegadas.includes(nombre));
+    const cambia = () => { const pl = !card.classList.contains('plegada'); pon(pl);
+      plegadas = pl ? [...plegadas, nombre] : plegadas.filter(n => n !== nombre); guardar('mivida.plegadas', plegadas); };
+    h.addEventListener('click', cambia);
+    h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); cambia(); } });
   });
 }
 // ---------- Resumen superior ----------
