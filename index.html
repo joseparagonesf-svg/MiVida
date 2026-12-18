@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0d12">
+<!-- Privacidad: la única conexión es a Open-Meteo para el tiempo, con tus coordenadas aproximadas. Nada más sale de la página. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src https://api.open-meteo.com">
+<title>MiVida</title>
+<meta name="claude:search" content="Panel personal diario en modo oscuro con agenda del día, vencimientos, dinero del mes, suscripciones, hábitos y salud. Se abre cada mañana para ver todo de un vistazo, con gráficos de gastos, sueño, pasos y peso, y casillas para marcar los hábitos de hoy. Parecido a un dashboard o tablero personal.">
+<style>
+  :root{
+    --bg:#0b0d12; --card:#141821; --card2:#1a1f2b; --line:#262c3b;
+    --tx:#e8ebf2; --mut:#8b93a7; --dim:#5d6478;
+    --teal:#2dd4bf; --violet:#a78bfa; --amber:#fbbf24; --rose:#fb7185;
+    --sky:#38bdf8; --lime:#a3e635; --orange:#fb923c; --slate:#94a3b8;
+    --r:18px; --well:#0f131b; --grid:#1f2534;
+    --rojoBg:#3a1820; --ambarBg:#3a2e12; --grisBg:#1f2433;
+  }
+  :root[data-modo=claro]{
+    --bg:#eef1f7; --card:#ffffff; --card2:#ffffff; --line:#e1e5ee;
+    --tx:#141821; --mut:#566079; --dim:#7c859a; --well:#f3f5fa; --grid:#e6e9f0;
+    --teal:#0d9488; --lime:#4d7c0f; --amber:#b45309; --rose:#e11d48; --sky:#0284c7; --violet:#7c3aed; --orange:#ea580c; --slate:#64748b;
+    --rojoBg:#ffe4e6; --ambarBg:#fef3c7; --grisBg:#eef1f6;
+  }
+  :root[data-modo=claro] body{background:radial-gradient(1200px 600px at 10% -10%,#dfe7ff 0%,transparent 60%),radial-gradient(900px 500px at 110% 0%,#f1e6ff 0%,transparent 55%),var(--bg)}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--tx);
+    font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  body{background:radial-gradient(1200px 600px at 10% -10%,#1b2140 0%,transparent 60%),
+                  radial-gradient(900px 500px at 110% 0%,#1f1630 0%,transparent 55%),var(--bg);
+       min-height:100vh}
+  .wrap{max-width:1280px;margin:0 auto;padding:28px 20px 60px}
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:22px}
+  h1{margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em;background:var(--saludo);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .fecha{color:var(--mut);margin-top:4px;font-size:16px}
+  .fecha b{color:var(--tx);font-weight:600}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 13px;font-size:13px;color:var(--mut)}
+  .chip b{color:var(--tx)}
+  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+  .card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);
+        border-radius:var(--r);padding:18px 18px 16px;min-width:0}
+  .c4{grid-column:span 4}.c5{grid-column:span 5}.c7{grid-column:span 7}.c8{grid-column:span 8}.c6{grid-column:span 6}
+  @media (max-width:1050px){.c4,.c5,.c6,.c7,.c8{grid-column:span 6}}
+  @media (max-width:720px){.c4,.c5,.c6,.c7,.c8{grid-column:span 12}.wrap{padding:18px 12px 40px}h1{font-size:24px}}
+  @media (min-width:1051px){.alto{grid-row:span 2}}
+  .card h2{margin:0 0 14px;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);
+           display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .card h2 .ico{display:inline-flex;align-items:center;gap:8px}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+  .sub{font-size:12px;color:var(--dim);text-transform:none;letter-spacing:0;font-weight:500}
+  /* Agenda */
+  .ev{display:grid;grid-template-columns:52px 1fr;gap:12px;padding:9px 0;border-top:1px solid var(--line);align-items:center}
+  .ev:first-of-type{border-top:0}
+  .ev .h{font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px}
+  .ev .t{font-weight:500}
+  .ev .l{font-size:12.5px;color:var(--dim)}
+  .ev.pasado{opacity:.42}
+  .ev.ahora .t::after{content:"Ahora";margin-left:8px;font-size:11px;background:var(--teal);color:#06231f;border-radius:6px;padding:1px 6px;font-weight:700}
+  .ev.prox .t::after{content:"Siguiente";margin-left:8px;font-size:11px;border:1px solid var(--teal);color:var(--teal);border-radius:6px;padding:0 6px;font-weight:600}
+  .bar{border-left:3px solid var(--c,var(--sky));padding-left:10px}
+  /* Vence */
+  .item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+  .item:first-of-type{border-top:0}
+  .item .n{font-weight:500}
+  .item .d{font-size:12.5px;color:var(--dim)}
+  .tag{font-size:12px;font-weight:600;border-radius:8px;padding:3px 8px;white-space:nowrap}
+  .t-rojo{background:var(--rojoBg);color:var(--rose)} .t-ambar{background:var(--ambarBg);color:var(--amber)} .t-gris{background:var(--grisBg);color:var(--mut)}
+  .imp{font-variant-numeric:tabular-nums;color:var(--tx);font-size:13px;margin-right:8px}
+  /* Dinero */
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+  .kpi{background:var(--well);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .kpi .k{font-size:12px;color:var(--mut)} .kpi .v{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  @media (max-width:420px){.kpi .v{font-size:16px}}
+  .money{display:grid;grid-template-columns:190px 1fr;gap:18px;align-items:center}
+  @media (max-width:560px){.money{grid-template-columns:1fr}}
+  .leg{display:grid;gap:6px;font-size:13px}
+  .leg>div{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center}
+  .leg .q{font-variant-numeric:tabular-nums;color:var(--mut)}
+  .bud{height:6px;background:var(--well);border-radius:4px;overflow:hidden;grid-column:2/4}
+  .bud i{display:block;height:100%;border-radius:4px}
+  .lbl{font-size:12px;color:var(--mut);margin:14px 0 6px}
+  /* Suscripciones */
+  .sus{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+  .sus:first-of-type{border-top:0}
+  .logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:14px;color:#0b0d12}
+  .tot{display:flex;gap:18px;margin-bottom:10px}
+  .tot div{font-size:12px;color:var(--mut)} .tot b{display:block;font-size:20px;color:var(--tx);font-variant-numeric:tabular-nums}
+  /* Hábitos */
+  .hab{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+  .hab:first-of-type{border-top:0}
+  .days{display:flex;gap:5px}
+  .sq{width:22px;height:22px;border-radius:7px;background:var(--well);border:1px solid var(--line);display:grid;place-items:center;font-size:10px;color:var(--dim)}
+  .sq.on{background:var(--c);border-color:transparent;color:#0b0d12;font-weight:700}
+  button.sq{cursor:pointer;width:30px;height:30px;font-size:15px;border:1.5px dashed var(--c)}
+  button.sq.on{border-style:solid}
+  .racha{font-size:12px;color:var(--dim)}
+  .dlabels{display:flex;gap:5px;justify-content:flex-end;margin-bottom:2px}
+  .dlabels span{width:22px;text-align:center;font-size:10px;color:var(--dim)}
+  .dlabels span:last-child{width:30px}
+  /* Salud */
+  .hs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  @media (max-width:900px){.hs{grid-template-columns:1fr}}
+  .hbox{background:var(--well);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .hbox .k{font-size:12px;color:var(--mut)} .hbox .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+  .hbox .v small{font-size:13px;color:var(--mut);font-weight:500}
+  .delta{font-size:12px;font-weight:600}
+  .up{color:var(--lime)} .down{color:var(--rose)}
+  .modo{background:var(--card);border:1px solid var(--line);color:var(--tx);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer;min-height:36px}
+  .modo:focus-visible,button:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+  /* Resumen del día */
+  .resumen{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:var(--r);padding:14px 18px;margin-bottom:16px}
+  .resumen .big{font-size:17px}
+  .resumen .big b{font-size:22px}
+  .huecos{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mut)}
+  .hueco{background:var(--well);border:1px dashed var(--teal);color:var(--tx);border-radius:8px;padding:3px 9px;font-variant-numeric:tabular-nums}
+  /* Hecho */
+  .hecho{background:none;border:1px solid var(--line);color:var(--mut);border-radius:8px;font:inherit;font-size:12px;padding:3px 9px;cursor:pointer;margin-left:6px;min-height:30px}
+  .hecho:hover{border-color:var(--lime);color:var(--lime)}
+  .item.ok .n{text-decoration:line-through;color:var(--dim)}
+  .item.ok .tag{display:none}
+  .copia{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;margin-top:22px}
+  label.modo{display:inline-flex;align-items:center}
+  .pestanas{display:flex;gap:6px;margin-bottom:16px}
+  .pestanas button{background:none;border:1px solid var(--line);color:var(--mut);border-radius:999px;padding:8px 18px;font:inherit;font-size:14px;cursor:pointer;min-height:40px}
+  .pestanas button[aria-selected=true]{background:var(--tx);color:var(--bg);border-color:var(--tx);font-weight:600}
+  .ajustes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+  .ajustes[hidden]{display:none}
+  @media (max-width:900px){.ajustes{grid-template-columns:minmax(0,1fr)}}
+  .caja{background:color-mix(in srgb,var(--c) 9%,var(--card));border:2px solid var(--c);border-radius:12px;padding:18px}
+  .caja h2{margin:0 0 16px;font-size:18px;font-weight:700;color:var(--c);display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px}
+  .caja .guardar{background:var(--c);border-color:var(--c);color:#0b0d12;border-radius:8px;padding:10px 18px;font-size:15px;min-height:44px}
+  .caja .campo{margin-bottom:16px}
+  .campo{display:grid;gap:8px;margin-bottom:22px;font-weight:600}
+  .campo input{font:inherit;font-size:16px;font-weight:400;color:var(--tx);background:var(--well);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+  .campo input:focus-visible{outline:2px solid var(--sky);outline-offset:1px}
+  .eur{display:flex;align-items:center;gap:8px;max-width:240px;font-weight:400}
+  .filaHab{display:flex;gap:8px;align-items:center}
+  .filaHab i{width:12px;height:12px;border-radius:50%;flex:none}
+  .gastoForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;align-items:end}
+  .gastoForm .campo{margin-bottom:14px}
+  .gastoForm button{justify-self:start;margin-bottom:14px}
+  @media (max-width:520px){.gastoForm{grid-template-columns:minmax(0,1fr)}}
+  .campo select{font:inherit;font-size:16px;font-weight:400;color:var(--tx);background:var(--well);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+  .guardar{background:var(--teal);color:#06231f;border-color:var(--teal);font-weight:700}
+  .calCab{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-weight:600}
+  .calCab button{background:none;border:1px solid var(--line);color:var(--tx);border-radius:10px;width:40px;height:40px;font-size:18px;cursor:pointer}
+  .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+  .cal .ds{font-size:11px;color:var(--dim);padding:4px 0}
+  .cal button{background:var(--well);border:1px solid transparent;color:var(--tx);border-radius:10px;min-height:44px;font:inherit;font-size:14px;cursor:pointer;display:grid;place-items:center;gap:2px;padding:4px 0;font-variant-numeric:tabular-nums}
+  .cal button.fuera{opacity:.35}
+  .cal button.hoy{border-color:var(--sky);font-weight:700}
+  .cal button[aria-pressed=true]{background:var(--sky);color:#06131f;font-weight:700}
+  .cal .pts{display:flex;gap:3px;height:6px}
+  .cal .pts i{width:6px;height:6px;border-radius:50%}
+  .calDia{margin-top:12px}
+  svg{display:block;max-width:100%}
+  svg text{fill:var(--dim);font-size:10px;font-family:inherit}
+  footer{margin-top:22px;color:var(--dim);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="saludo">Hola</h1>
+      <div class="fecha" id="fecha"></div>
+    </div>
+    <div class="chips"><span id="chips" class="chips"></span><button class="modo" id="modo" type="button"></button></div>
+  </header>
+  <nav class="pestanas" role="tablist">
+    <button type="button" role="tab" id="tabPanel" aria-selected="true">Panel</button>
+    <button type="button" role="tab" id="tabAjustes" aria-selected="false">Ajustables</button>
+  </nav>
+  <section id="vistaAjustes" class="ajustes" hidden>
+    <p class="sub" style="grid-column:1/-1;margin:0">Todo lo que pongas aquí se guarda solo en este navegador.</p>
+    <div class="caja" style="--c:var(--teal)">
+    <h2>El mes y mis hábitos</h2>
+    <label class="campo">Tu nombre (para el saludo)<input id="nombre" type="text" maxlength="30" placeholder="Por ejemplo, Ana"></label>
+    <label class="campo"><span>Presupuesto de <span class="nomMes"></span></span>
+      <span class="eur"><input id="presupuesto" type="text" inputmode="decimal" placeholder="Por ejemplo, 1.800"> €</span>
+      <span class="sub">Se reparte entre las categorías en la misma proporción que ahora. Cada mes puedes poner una cifra distinta; si no la cambias, se usa la del mes anterior.</span>
+    </label>
+    <label class="campo"><span>Ingresos de <span class="nomMes"></span></span>
+      <span class="eur"><input id="ingresos" type="text" inputmode="decimal" placeholder="Por ejemplo, 2.450"> €</span>
+    </label>
+    <div class="campo">Mis hábitos
+      <div id="listaHab"></div>
+      <button type="button" class="modo" id="masHab">+ Añadir hábito</button>
+    </div>
+    <div class="copia" style="justify-content:flex-start">
+      <button type="button" class="modo guardar" id="guardarAjustes">Guardar cambios</button>
+      <span id="ajustesMsg" class="sub" role="status"></span>
+    </div>
+    </div>
+    <div class="caja" style="--c:var(--amber)">
+    <h2>Añadir un gasto <span class="sub">se guarda al pulsar el botón</span></h2>
+    <form id="formGasto" class="gastoForm">
+      <label class="campo">Fecha<input id="gFecha" type="date" required></label>
+      <label class="campo">Concepto<input id="gConcepto" type="text" maxlength="60" placeholder="Por ejemplo, Mercadona" required></label>
+      <label class="campo">Categoría<select id="gCat"></select></label>
+      <label class="campo">Importe<span class="eur"><input id="gImp" type="text" inputmode="decimal" placeholder="12,50" required> €</span></label>
+      <button type="submit" class="modo guardar">Añadir gasto</button>
+      <span id="gastoMsg" class="sub" role="status"></span>
+    </form>
+    <div class="lbl">Gastos que has añadido en <span class="nomMes"></span></div>
+    <div id="listaGastos"></div>
+    </div>
+    <div class="caja" style="--c:var(--sky)">
+    <h2>Eventos de la agenda <span class="sub">en cuanto añadas uno, desaparecen los de ejemplo</span></h2>
+    <form id="formEvento" class="gastoForm">
+      <label class="campo">Qué es<input id="eTitulo" type="text" maxlength="60" placeholder="Por ejemplo, Cena con Laura" required></label>
+      <label class="campo">Lugar (opcional)<input id="eLugar" type="text" maxlength="60" placeholder="Por ejemplo, Casa"></label>
+      <label class="campo">Día<input id="eFecha" type="date" required></label>
+      <label class="campo">Hora<input id="eHora" type="time" required value="09:00"></label>
+      <label class="campo">Duración<select id="eDur"><option value="30">30 min</option><option value="60" selected>1 h</option><option value="90">1 h 30 min</option><option value="120">2 h</option><option value="180">3 h</option></select></label>
+      <button type="submit" class="modo guardar">Añadir evento</button>
+      <span id="eventoMsg" class="sub" role="status"></span>
+    </form>
+    <div id="listaEventos"></div>
+    </div>
+    <div class="caja" style="--c:var(--rose)">
+    <h2>Lo que vence <span class="sub">en cuanto añadas uno, desaparecen los de ejemplo</span></h2>
+    <form id="formVence" class="gastoForm">
+      <label class="campo">Qué vence<input id="vNombre" type="text" maxlength="60" placeholder="Por ejemplo, Seguro del coche" required></label>
+      <label class="campo">Fecha<input id="vFecha" type="date" required></label>
+      <label class="campo">Importe (si tiene)<span class="eur"><input id="vImp" type="text" inputmode="decimal" placeholder="412,30"> €</span></label>
+      <label class="campo">Nota (opcional)<input id="vNota" type="text" maxlength="60" placeholder="Por ejemplo, pedir cita antes"></label>
+      <button type="submit" class="modo guardar">Añadir vencimiento</button>
+      <span id="venceMsg" class="sub" role="status"></span>
+    </form>
+    <div id="listaVence"></div>
+    </div>
+    <div class="caja" style="--c:var(--orange)">
+    <h2>Salud <span class="sub">en cuanto apuntes un día, desaparecen los de ejemplo</span></h2>
+    <form id="formSalud" class="gastoForm">
+      <label class="campo">Día<input id="sFecha" type="date" required></label>
+      <label class="campo">Horas de sueño<input id="sSueno" type="text" inputmode="decimal" placeholder="7,5"></label>
+      <label class="campo">Pasos<input id="sPasos" type="text" inputmode="numeric" placeholder="8.500"></label>
+      <label class="campo">Peso (kg)<input id="sPeso" type="text" inputmode="decimal" placeholder="78,3"></label>
+      <button type="submit" class="modo guardar">Guardar día</button>
+      <span id="saludMsg" class="sub" role="status"></span>
+    </form>
+    <div id="listaSalud"></div>
+    </div>
+  </section>
+  <div id="vistaPanel">
+  <div class="resumen" id="resumen"></div>
+
+  <div class="grid">
+    <section class="card c4"><h2><span class="ico"><i class="dot" style="background:var(--sky)"></i>Agenda de hoy</span><span class="sub" id="agendaSub"></span></h2><div id="agenda"></div></section>
+    <section class="card c4"><h2><span class="ico"><i class="dot" style="background:var(--rose)"></i>Lo que vence</span><span class="sub" id="venceSub"></span></h2><div id="vence"></div></section>
+    <section class="card c4"><h2><span class="ico"><i class="dot" style="background:var(--lime)"></i>Hábitos</span><span class="sub">últimos 7 días</span></h2><div id="habitos"></div></section>
+    <section class="card c7 alto"><h2><span class="ico"><i class="dot" style="background:var(--teal)"></i>Dinero del mes</span><span class="sub" id="mesSub"></span></h2><div id="dinero"></div></section>
+    <section class="card c5"><h2><span class="ico"><i class="dot" style="background:var(--sky)"></i>Calendario</span><span class="sub">toca un día para verlo</span></h2><div id="cal"></div></section>
+    <section class="card c5"><h2><span class="ico"><i class="dot" style="background:var(--violet)"></i>Suscripciones</span><span class="sub" id="susSub"></span></h2><div id="subs"></div></section>
+    <section class="card c7" style="grid-column:1/-1"><h2><span class="ico"><i class="dot" style="background:var(--orange)"></i>Salud</span><span class="sub" id="saludSub">últimas semanas</span></h2><div id="salud" class="hs"></div></section>
+  </div>
+  <div class="copia">
+    <button class="modo" id="exportar" type="button">Guardar copia de lo que marco</button>
+    <label class="modo" for="importar">Recuperar copia<input id="importar" type="file" accept=".json,application/json" hidden></label>
+    <span id="copiaMsg" class="sub" role="status"></span>
+  </div>
+  </div>
+  <footer>Datos de ejemplo generados a partir de la fecha de hoy · Solo se conecta a internet para el tiempo (Open-Meteo)</footer>
+</div>
+
+<script>
+"use strict";
+// ---------- Utilidades ----------
+const HOY = new Date(); HOY.setSeconds(0,0);
+const DIA = 864e5;
+const d0 = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const hoy0 = d0(HOY);
+const addDias = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const difDias = (a, b) => Math.round((d0(a) - d0(b)) / DIA);
+const $ = id => document.getElementById(id);
+// Lo que guardas se queda solo en este navegador.
+const COLORES = ['#38bdf8', '#a78bfa', '#a3e635', '#2dd4bf', '#fbbf24', '#fb7185', '#fb923c', '#94a3b8'];
+const mesClave = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2, '0')}`;
+const aNum = t => parseFloat(String(t).trim().replace(/\./g, '').replace(',', '.')); // admite «1.234,56»
+const leer = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? def; } catch { return def; } };
+const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const diaClave = d => `${mesClave(d)}-${String(d.getDate()).padStart(2, '0')}`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const fEur = new Intl.NumberFormat('es-ES', {style:'currency', currency:'EUR', useGrouping:'always'});
+const fEur0 = new Intl.NumberFormat('es-ES', {style:'currency', currency:'EUR', maximumFractionDigits:0, useGrouping:'always'});
+const fNum = new Intl.NumberFormat('es-ES', {useGrouping:'always'});
+const fNum1 = new Intl.NumberFormat('es-ES', {minimumFractionDigits:1, maximumFractionDigits:1});
+const eur = n => fEur.format(n), eur0 = n => fEur0.format(n);
+const fLarga = d => new Intl.DateTimeFormat('es-ES', {weekday:'long', day:'numeric', month:'long', year:'numeric'}).format(d);
+const fCorta = d => new Intl.DateTimeFormat('es-ES', {day:'2-digit', month:'2-digit', year:'numeric'}).format(d);
+const fDiaMes = d => new Intl.DateTimeFormat('es-ES', {day:'numeric', month:'short'}).format(d).replace('.', '');
+const fSem = d => new Intl.DateTimeFormat('es-ES', {weekday:'narrow'}).format(d).toUpperCase();
+const nomMes = d => new Intl.DateTimeFormat('es-ES', {month:'long', year:'numeric'}).format(d);
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+// Aleatorio con semilla: los mismos datos durante todo el día, distintos cada día.
+function rng(seed){ let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const semilla = d => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+
+function cuando(n){
+  if (n < -1) return `Hace ${-n} días`;
+  if (n === -1) return 'Ayer';
+  if (n === 0) return 'Hoy';
+  if (n === 1) return 'Mañana';
+  return `En ${n} días`;
+}
+
+// ---------- Gráficos SVG (sin librerías) ----------
+function donut(segs, size = 170){
+  const tot = segs.reduce((a, s) => a + s.v, 0), r = size/2 - 12, c = size/2, L = 2*Math.PI*r;
+  let off = 0, arcs = '';
+  for (const s of segs){
+    const len = s.v / tot * L;
+    arcs += `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${s.c}" stroke-width="18" stroke-dasharray="${Math.max(len-2,0)} ${L}" stroke-dashoffset="${-off}" transform="rotate(-90 ${c} ${c})"><title>${esc(s.n)}: ${eur(s.v)}</title></circle>`;
+    off += len;
+  }
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="Gastos por categoría">${arcs}
+    <text x="${c}" y="${c-4}" text-anchor="middle" style="font-size:12px;fill:var(--mut)">Gastado</text>
+    <text x="${c}" y="${c+16}" text-anchor="middle" style="font-size:18px;font-weight:700;fill:var(--tx)">${eur0(tot)}</text></svg>`;
+}
+function ring(pct, color, label, size = 64){
+  const r = size/2 - 6, c = size/2, L = 2*Math.PI*r, p = Math.min(pct, 1);
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${esc(label)}">
+    <circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="var(--line)" stroke-width="7"/>
+    <circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${p*L} ${L}" transform="rotate(-90 ${c} ${c})"/>
+    <text x="${c}" y="${c+4}" text-anchor="middle" style="font-size:12px;font-weight:700;fill:var(--tx)">${Math.round(pct*100)}%</text></svg>`;
+}
+// Barras: vals, etiquetas, color, línea objetivo opcional
+function barras(vals, etq, color, {w = 320, h = 110, meta = null, fmt = v => v, ultimoDistinto = true} = {}){
+  const max = Math.max(...vals, meta || 0) * 1.1, n = vals.length, pad = 16, bw = (w - 4) / n;
+  let out = '';
+  vals.forEach((v, i) => {
+    const bh = v / max * (h - pad - 4), x = 2 + i*bw + bw*0.18, y = h - pad - bh;
+    const col = ultimoDistinto && i === n-1 ? color : color + 'aa';
+    out += `<rect x="${x}" y="${y}" width="${bw*0.64}" height="${bh}" rx="3" fill="${col}"><title>${esc(etq[i])}: ${esc(fmt(v))}</title></rect>`;
+    if (n <= 14 || i % 2 === (n-1) % 2) out += `<text x="${x + bw*0.32}" y="${h-3}" text-anchor="middle">${esc(etq[i])}</text>`;
+  });
+  if (meta){ const y = h - pad - meta / max * (h - pad - 4);
+    out += `<line x1="0" x2="${w}" y1="${y}" y2="${y}" stroke="var(--mut)" stroke-dasharray="3 4" stroke-width="1"/><text x="${w-2}" y="${y-4}" text-anchor="end">objetivo ${esc(fmt(meta))}</text>`; }
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto">${out}</svg>`;
+}
+// Línea (o dos): series = [{v:[], c, area, dash}], etiquetas x
+function linea(series, etq, {w = 520, h = 140, fmt = v => v, min = null, max = null} = {}){
+  const all = series.flatMap(s => s.v.filter(v => v != null));
+  let lo = min ?? Math.min(...all), hi = max ?? Math.max(...all);
+  const rg = (hi - lo) || 1; if (min == null) lo -= rg*0.08; hi += rg*0.08;
+  const n = etq.length, pad = 16, X = i => 4 + i * (w - 8) / (n - 1), Y = v => 6 + (hi - v) / (hi - lo) * (h - pad - 10);
+  let out = '';
+  for (const t of [0, .5, 1]){ const v = lo + (hi - lo) * (1 - t), y = Y(v);
+    out += `<line x1="0" x2="${w}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${w-2}" y="${t === 0 ? y+11 : y-3}" text-anchor="end">${esc(fmt(v))}</text>`; }
+  for (const s of series){
+    const pts = s.v.map((v, i) => v == null ? null : [X(i), Y(v)]).filter(Boolean);
+    const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+    if (s.area) out += `<path d="${d}L${pts.at(-1)[0]} ${h-pad}L${pts[0][0]} ${h-pad}Z" fill="${s.c}" opacity=".13"/>`;
+    out += `<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" ${s.dash ? 'stroke-dasharray="4 5" opacity=".6"' : ''}/>`;
+    if (!s.dash){ const p = pts.at(-1); out += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${s.c}" stroke="var(--card)" stroke-width="2"/>`; }
+  }
+  const paso = Math.ceil(n / 7);
+  etq.forEach((e, i) => { if (i % paso === 0 || i === n-1) out += `<text x="${X(i)}" y="${h-2}" text-anchor="${i === 0 ? 'start' : i === n-1 ? 'end' : 'middle'}">${esc(e)}</text>`; });
+  return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto">${out}</svg>`;
+}
+
+// ---------- Cabecera ----------
+const hora = HOY.getHours();
+// Color del saludo: mañana dorado, tarde azul-turquesa, noche violeta
+document.documentElement.style.setProperty('--saludo', hora >= 6 && hora < 14 ? 'linear-gradient(90deg,#f59e0b,#f97316)' : hora >= 14 && hora < 21 ? 'linear-gradient(90deg,#0ea5e9,#14b8a6)' : 'linear-gradient(90deg,#8b5cf6,#ec4899)');
+$('saludo').textContent = (hora < 6 ? 'Buenas noches' : hora < 14 ? 'Buenos días' : hora < 21 ? 'Buenas tardes' : 'Buenas noches') + (leer('mivida.nombre', '') ? ', ' + leer('mivida.nombre', '') : '');
+$('fecha').innerHTML = `<b>${esc(cap(fLarga(HOY)))}</b> · ${esc(fCorta(HOY))}`;
+
+// ---------- Agenda ----------
+(function(){
+  const finde = [0, 6].includes(HOY.getDay());
+  const R = rng(semilla(HOY));
+  const laborable = [
+    ['07:30',45,'Gimnasio','Piernas y core · 45 min','var(--lime)'],
+    ['09:30',30,'Reunión de equipo','Videollamada · 30 min','var(--sky)'],
+    ['11:00',90,'Revisar propuesta del cliente','Oficina','var(--sky)'],
+    ['14:00',75, R() < .5 ? 'Comida con Laura' : 'Comida con Marc', 'Bar La Esquina','var(--amber)'],
+    ['16:30',20,'Llamar al banco','Consulta sobre la hipoteca','var(--rose)'],
+    ['18:30',45, R() < .5 ? 'Recoger paquete en Correos' : 'Comprar en el súper', 'De camino a casa','var(--violet)'],
+    ['21:00',90,'Cena y serie','Casa','var(--slate)'],
+  ];
+  const fin = [
+    ['10:00',60,'Desayuno tranquilo','Casa','var(--amber)'],
+    ['11:30',90, R() < .5 ? 'Paseo por el Retiro' : 'Ruta en bici', '1 h 30 min','var(--lime)'],
+    ['14:30',120,'Comida familiar','Casa de mis padres','var(--amber)'],
+    ['18:00',120,'Cine','Sala 4 · 18:15','var(--violet)'],
+    ['21:30',90,'Cena con amigos','Restaurante italiano','var(--sky)'],
+  ];
+  let evs = (finde ? fin : laborable).map(([h, dur, t, l, c]) => { const [hh, mm] = h.split(':').map(Number); return {h, dur, t, l, c, min: hh*60+mm}; });
+  // Si has añadido eventos en «Ajustables», la agenda usa solo los tuyos.
+  const propios = leer('mivida.eventos', []).filter(e => typeof e?.fecha === 'string' && /^\d{2}:\d{2}$/.test(e.hora) && e.t);
+  window._eventos = propios;
+  if (propios.length) evs = propios.filter(e => e.fecha === diaClave(hoy0)).sort((a, b) => a.hora.localeCompare(b.hora))
+    .map(e => { const [hh, mm] = e.hora.split(':').map(Number); return {h: e.hora, dur: e.dur > 0 ? e.dur : 60, t: e.t, l: e.l || '', c: 'var(--sky)', min: hh*60+mm}; });
+  window._agenda = evs;
+  const ahora = HOY.getHours()*60 + HOY.getMinutes();
+  let proxMarcado = false;
+  const pend = evs.filter(e => e.min + e.dur > ahora).length;
+  $('agendaSub').textContent = `${pend} ${pend === 1 ? 'pendiente' : 'pendientes'}`;
+  $('agenda').innerHTML = evs.map((e, i) => {
+    let cls = '';
+    if (ahora >= e.min && ahora < e.min + e.dur) cls = 'ahora';
+    else if (ahora >= e.min) cls = 'pasado';
+    else if (!proxMarcado){ cls = 'prox'; proxMarcado = true; }
+    return `<div class="ev ${cls}"><div class="h">${esc(e.h)}</div><div class="bar" style="--c:${e.c}"><div class="t">${esc(e.t)}</div><div class="l">${esc(e.l)}</div></div></div>`;
+  }).join('') || '<div class="sub" style="padding:8px 0">Hoy no tienes nada en la agenda.</div>';
+})();
+
+// ---------- Lo que vence ----------
+let vencimientos = [
+  {n:'Devolver libros a la biblioteca', d:-1},
+  {n:'Cita en el dentista', d:1, l:'10:15 · Clínica Dental Sonrisa'},
+  {n:'Recibo de la luz', d:3, imp:68.42},
+  {n:'Seguro del coche', d:6, imp:412.30},
+  {n:'Cuota de la comunidad', d:9, imp:75},
+  {n:'IBI (2.º plazo)', d:13, imp:386.15},
+  {n:'ITV del coche', d:24, imp:44.95},
+  {n:'Renovar el DNI', d:29, l:'Pedir cita previa antes'},
+];
+let hechos = leer('mivida.hechos', []);
+// Si has añadido tus propios vencimientos en «Ajustables», se usan esos en lugar de los de ejemplo.
+const venceProp = leer('mivida.vencimientos', []).filter(v => typeof v?.fecha === 'string' && v.n);
+if (venceProp.length) vencimientos = venceProp.map(v => { const [a, m, d] = v.fecha.split('-').map(Number);
+  return {n: v.n, d: difDias(new Date(a, m-1, d), hoy0), imp: v.imp > 0 ? v.imp : null, l: v.l || ''}; });
+function pintaVence(){
+  const lista = [...vencimientos].sort((a, b) => hechos.includes(a.n) - hechos.includes(b.n) || a.d - b.d);
+  $('vence').innerHTML = lista.map(v => {
+    const f = addDias(hoy0, v.d), ok = hechos.includes(v.n);
+    const cls = v.d < 0 ? 't-rojo' : v.d <= 3 ? 't-ambar' : 't-gris';
+    return `<div class="item ${ok ? 'ok' : ''}"><div><div class="n">${esc(v.n)}</div><div class="d">${esc(v.l ? v.l + ' · ' + fDiaMes(f) : cap(fLarga(f).replace(/ de \d{4}$/, '')))}</div></div>
+      <div style="display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:4px">${v.imp ? `<span class="imp">${eur(v.imp)}</span>` : ''}<span class="tag ${cls}">${cuando(v.d)}</span><button class="hecho" type="button" data-n="${esc(v.n)}">${ok ? 'Deshacer' : 'Hecho'}</button></div></div>`;
+  }).join('');
+  window._pintaResumen && window._pintaResumen();
+  window._pintaCal && window._pintaCal();
+}
+$('vence').addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if (!b) return;
+  const n = b.dataset.n; hechos = hechos.includes(n) ? hechos.filter(x => x !== n) : [...hechos, n]; guardar('mivida.hechos', hechos); pintaVence(); });
+pintaVence();
+
+// ---------- Mini calendario ----------
+{
+  let mes = new Date(hoy0.getFullYear(), hoy0.getMonth(), 1), sel = hoy0;
+  const fMes = d => cap(nomMes(d));
+  const delDia = d => {
+    const k = diaClave(d), propios = window._eventos;
+    const ev = propios.length ? propios.filter(e => e.fecha === k).sort((a, b) => a.hora.localeCompare(b.hora)).map(e => ({h: e.hora, t: e.t, l: e.l}))
+      : k === diaClave(hoy0) ? window._agenda.map(e => ({h: e.h, t: e.t, l: e.l})) : [];
+    const ve = vencimientos.filter(v => !hechos.includes(v.n) && diaClave(addDias(hoy0, v.d)) === k);
+    return {ev, ve};
+  };
+  function pinta(){
+    const ini = addDias(mes, -((mes.getDay() + 6) % 7)); // la semana empieza en lunes
+    const celdas = Array.from({length: 42}, (_, i) => addDias(ini, i));
+    const semanas = celdas[35].getMonth() === mes.getMonth() ? 6 : 5;
+    const {ev, ve} = delDia(sel);
+    $('cal').innerHTML = `<div class="calCab"><button type="button" data-mes="-1" aria-label="Mes anterior">‹</button><span>${esc(fMes(mes))}</span><button type="button" data-mes="1" aria-label="Mes siguiente">›</button></div>
+      <div class="cal">${['L','M','X','J','V','S','D'].map(d => `<div class="ds">${d}</div>`).join('')}
+      ${celdas.slice(0, semanas*7).map(d => { const x = delDia(d), k = diaClave(d);
+        return `<button type="button" data-dia="${k}" class="${d.getMonth() !== mes.getMonth() ? 'fuera' : ''} ${k === diaClave(hoy0) ? 'hoy' : ''}" aria-pressed="${k === diaClave(sel)}"
+          aria-label="${esc(cap(fLarga(d)))}${x.ev.length ? `, ${x.ev.length} eventos` : ''}${x.ve.length ? `, ${x.ve.length} vencimientos` : ''}">${d.getDate()}
+          <span class="pts">${x.ev.length ? '<i style="background:var(--sky)"></i>' : ''}${x.ve.length ? '<i style="background:var(--rose)"></i>' : ''}</span></button>`; }).join('')}</div>
+      <div class="calDia"><div class="lbl" style="margin-top:4px">${esc(cap(fLarga(sel).replace(/ de \d{4}$/, '')))}</div>
+      ${ev.map(e => `<div class="ev"><div class="h">${esc(e.h)}</div><div class="bar" style="--c:var(--sky)"><div class="t">${esc(e.t)}</div>${e.l ? `<div class="l">${esc(e.l)}</div>` : ''}</div></div>`).join('')}
+      ${ve.map(v => `<div class="ev"><div class="h"><span class="tag t-rojo">Vence</span></div><div class="bar" style="--c:var(--rose)"><div class="t">${esc(v.n)}</div>${v.imp ? `<div class="l">${eur(v.imp)}</div>` : ''}</div></div>`).join('')}
+      ${ev.length || ve.length ? '' : '<div class="sub">Nada este día.</div>'}</div>`;
+  }
+  $('cal').addEventListener('click', e => {
+    const m = e.target.closest('[data-mes]'), d = e.target.closest('[data-dia]');
+    if (m) mes = new Date(mes.getFullYear(), mes.getMonth() + +m.dataset.mes, 1);
+    else if (d){ const [a, mm, dd] = d.dataset.dia.split('-').map(Number); sel = new Date(a, mm-1, dd); if (sel.getMonth() !== mes.getMonth()) mes = new Date(a, mm-1, 1); }
+    else return;
+    pinta();
+  });
+  window._pintaCal = pinta;
+  pinta();
+}
+// ---------- Suscripciones ----------
+const subs = [
+  {n:'Gimnasio', dia:3, imp:39.90, c:'#a3e635'},
+  {n:'Netflix', dia:5, imp:13.99, c:'#fb7185'},
+  {n:'Fibra y móvil', dia:8, imp:45.00, c:'#38bdf8'},
+  {n:'Spotify', dia:12, imp:11.99, c:'#2dd4bf'},
+  {n:'iCloud+', dia:20, imp:2.99, c:'#94a3b8'},
+  {n:'Disney+', dia:22, imp:9.99, c:'#a78bfa'},
+  {n:'Amazon Prime', anual:true, dia:14, mes:2, imp:49.90, c:'#fbbf24'},
+];
+function proxCobro(s){
+  if (s.anual){ let f = new Date(hoy0.getFullYear(), s.mes, s.dia); if (f < hoy0) f = new Date(hoy0.getFullYear()+1, s.mes, s.dia); return f; }
+  const y = hoy0.getFullYear(), m = hoy0.getMonth();
+  const ajusta = (yy, mm) => new Date(yy, mm, Math.min(s.dia, new Date(yy, mm+1, 0).getDate()));
+  let f = ajusta(y, m); if (f < hoy0) f = ajusta(y, m+1); return f;
+}
+(function(){
+  const mensual = subs.reduce((a, s) => a + (s.anual ? s.imp/12 : s.imp), 0);
+  const lista = subs.map(s => ({...s, f: proxCobro(s)})).sort((a, b) => a.f - b.f);
+  $('susSub').textContent = `${subs.length} activas`;
+  $('subs').innerHTML = `<div class="tot"><div>Al mes<b>${eur(mensual)}</b></div><div>Al año<b>${eur0(mensual*12)}</b></div></div>` +
+    lista.map(s => { const n = difDias(s.f, hoy0);
+      return `<div class="sus"><div class="logo" style="background:${s.c}">${esc(s.n[0])}</div>
+        <div><div class="n" style="font-weight:500">${esc(s.n)}</div><div class="d" style="font-size:12.5px;color:var(--dim)">${s.anual ? 'Anual · ' : ''}${esc(fDiaMes(s.f))} · ${cuando(n).toLowerCase()}</div></div>
+        <div style="text-align:right"><div style="font-variant-numeric:tabular-nums">${eur(s.imp)}</div>${n <= 3 ? '<span class="tag t-ambar">Próximo</span>' : ''}</div></div>`; }).join('');
+})();
+
+// ---------- Dinero del mes ----------
+(function(){
+  const y = hoy0.getFullYear(), m = hoy0.getMonth(), hoyD = hoy0.getDate(), diasMes = new Date(y, m+1, 0).getDate();
+  const R = rng(y*100 + m);  // misma base todo el mes, así los días pasados no cambian
+  
+  const cats = [
+    {n:'Vivienda', c:'#38bdf8', pres:850}, {n:'Supermercado', c:'#2dd4bf', pres:380},
+    {n:'Restaurantes', c:'#fbbf24', pres:180}, {n:'Transporte', c:'#a78bfa', pres:90},
+    {n:'Suscripciones', c:'#fb7185', pres:130}, {n:'Ocio', c:'#fb923c', pres:120},
+    {n:'Otros', c:'#94a3b8', pres:100},
+  ];
+  // Presupuesto e ingresos de cada mes; si este mes no tiene, se usa el último mes que tenga.
+  const meses = leer('mivida.meses', {}), mesK = mesClave(hoy0);
+  const delMes = campo => { const ks = Object.keys(meses).filter(k => k <= mesK && meses[k]?.[campo] > 0).sort(); return ks.length ? meses[ks.at(-1)][campo] : null; };
+  const presUsuario = delMes('pres') ?? leer('mivida.presupuesto', null);
+  window._cats = cats.map(c => c.n);
+  const reales = leer('mivida.gastos', []).filter(g => typeof g?.fecha === 'string' && g.fecha.startsWith(mesK) && g.imp > 0);
+  if (presUsuario > 0){ const base = cats.reduce((a, c) => a + c.pres, 0); cats.forEach(c => c.pres = Math.round(c.pres * presUsuario / base)); }
+  const gasto = Object.fromEntries(cats.map(c => [c.n, 0]));
+  const porDia = Array(diasMes).fill(0);
+  const movs = [];
+  const apunta = (dia, cat, imp, concepto) => { imp = Math.round(imp*100)/100; gasto[cat] += imp; porDia[dia-1] += imp; movs.push({dia, cat, imp, concepto}); };
+  for (const g of reales) apunta(Math.min(+g.fecha.slice(8, 10), diasMes), cats.some(c => c.n === g.cat) ? g.cat : 'Otros', g.imp, g.concepto || g.cat);
+  movs.sort((a, b) => a.dia - b.dia);
+  if (!reales.length) for (let d = 1; d <= diasMes; d++){
+    const r = [R(), R(), R(), R(), R(), R()]; // consumir siempre igual para que el mes sea estable
+    if (d > hoyD) continue;
+    if (d === 1) apunta(d, 'Vivienda', 850, 'Alquiler');
+    if (d === 6) apunta(d, 'Otros', 52.30, 'Farmacia y droguería');
+    if (r[0] < .38) apunta(d, 'Supermercado', 18 + r[1]*55, r[1] < .5 ? 'Mercadona' : 'Fruta y verdura');
+    if (r[2] < .22) apunta(d, 'Restaurantes', 12 + r[3]*38, r[3] < .5 ? 'Comida fuera' : 'Cena');
+    if (r[4] < .15) apunta(d, 'Transporte', 8 + r[5]*30, r[5] < .5 ? 'Gasolina' : 'Metro y bus');
+    if (r[5] > .88) apunta(d, 'Ocio', 10 + r[0]*35, r[0] < .5 ? 'Entradas' : 'Libros');
+    for (const s of subs) if (!s.anual && s.dia === d) apunta(d, 'Suscripciones', s.imp, s.n);
+  }
+  const ingresos = delMes('ing') ?? (reales.length ? 0 : 2450 + (hoyD >= 15 ? 180 : 0));
+  const gastado = porDia.reduce((a, b) => a + b, 0);
+  const presTotal = cats.reduce((a, c) => a + c.pres, 0);
+  const queda = ingresos - gastado;
+  // Acumulado frente al ritmo ideal del presupuesto
+  let acc = 0; const acumulado = porDia.map((v, i) => i < hoyD ? (acc += v) : null);
+  const ideal = porDia.map((_, i) => cats[0].pres + (presTotal - cats[0].pres) * (i+1) / diasMes);
+  const etq = porDia.map((_, i) => String(i+1));
+  const segs = cats.filter(c => gasto[c.n] > 0).map(c => ({n:c.n, v:gasto[c.n], c:c.c}));
+  const ritmo = gastado / ideal[hoyD-1];
+  $('mesSub').textContent = cap(nomMes(hoy0)) + (reales.length ? '' : ' · datos de ejemplo');
+  $('dinero').innerHTML = `${reales.length ? '' : '<div class="lbl" style="margin-top:0">Son datos de ejemplo. Cuando añadas tu primer gasto en «Ajustables», aquí solo verás los tuyos.</div>'}
+    <div class="kpis">
+      <div class="kpi"><div class="k">Ingresos</div><div class="v" style="color:var(--lime)">${eur0(ingresos)}</div></div>
+      <div class="kpi"><div class="k">Gastado</div><div class="v">${eur0(gastado)}</div></div>
+      <div class="kpi"><div class="k">Te queda</div><div class="v" style="color:var(--teal)">${eur0(queda)}</div></div>
+    </div>
+    <div class="money"><div style="display:grid;place-items:center">${donut(segs)}</div>
+      <div class="leg">${cats.map(c => `<div><i class="dot" style="background:${c.c}"></i><span>${esc(c.n)}</span><span class="q">${eur0(gasto[c.n])} / ${eur0(c.pres)}</span>
+        <div class="bud"><i style="width:${Math.min(gasto[c.n]/c.pres*100, 100)}%;background:${gasto[c.n] > c.pres ? 'var(--rose)' : c.c}"></i></div></div>`).join('')}</div></div>
+    <div class="lbl">Gasto acumulado frente al presupuesto (línea discontinua) · vas ${ritmo <= 1 ? '<b style="color:var(--lime)">' + Math.round((1-ritmo)*100) + ' % por debajo</b>' : '<b style="color:var(--rose)">' + Math.round((ritmo-1)*100) + ' % por encima</b>'} del ritmo previsto</div>
+    ${linea([{v:ideal, c:'#94a3b8', dash:true}, {v:acumulado, c:'#2dd4bf', area:true}], etq, {w:400, h:150, fmt: eur0, min:0})}
+    <div class="lbl">Últimos movimientos</div>
+    ${movs.slice(-4).reverse().map(mv => `<div class="item"><div><div class="n">${esc(mv.concepto)}</div><div class="d">${esc(mv.cat)} · ${esc(fCorta(new Date(y, m, mv.dia)))}</div></div><span class="imp" style="color:var(--rose)">−${eur(mv.imp)}</span></div>`).join('')}`;
+  window._chips = {queda, gastado};
+})();
+
+// ---------- Hábitos ----------
+(function(){
+  let habs = [
+    {n:'Beber 2 litros de agua', c:'#38bdf8', p:.85},
+    {n:'Leer 20 minutos', c:'#a78bfa', p:.7},
+    {n:'Hacer ejercicio', c:'#a3e635', p:.55},
+    {n:'Meditar 10 minutos', c:'#2dd4bf', p:.6},
+    {n:'Sin pantallas después de las 23:00', c:'#fbbf24', p:.45},
+  ];
+  const propios = leer('mivida.listaHabitos', null);
+  if (Array.isArray(propios) && propios.length) habs = propios.map((n, i) => ({n, c: COLORES[i % COLORES.length], p: .6}));
+  // Historial de 60 días; cada día se genera con su propia semilla para que no cambie.
+  const hist = habs.map((h, hi) => Array.from({length:60}, (_, i) => { const d = addDias(hoy0, i-59); return rng(semilla(d)*7 + hi)() < h.p; }));
+  // Lo que marcas se guarda por fecha en este navegador: {"2026-12-18": ["Leer 20 minutos", …]}
+  const marcas = leer('mivida.habitos', {});
+  const clave = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  for (let i = 0; i < 60; i++){ const k = clave(addDias(hoy0, i-59));
+    if (k in marcas || i === 59) habs.forEach((h, hi) => hist[hi][i] = (marcas[k] || []).includes(h.n)); }
+  const dias = Array.from({length:7}, (_, i) => addDias(hoy0, i-6));
+  const racha = a => { let n = 0, i = a[59] ? 59 : 58; while (i >= 0 && a[i]){ n++; i--; } return n; };
+  function pinta(){
+    $('habitos').innerHTML = `<div class="dlabels">${dias.map(d => `<span>${fSem(d)}</span>`).join('')}</div>` + habs.map((h, hi) => `
+      <div class="hab"><div><div style="font-weight:500">${esc(h.n)}</div><div class="racha">Racha: ${racha(hist[hi])} ${racha(hist[hi]) === 1 ? 'día' : 'días'} · ${Math.round(hist[hi].slice(30).filter(Boolean).length/30*100)} % del mes</div></div>
+      <div class="days">${hist[hi].slice(53, 59).map(v => `<span class="sq ${v ? 'on' : ''}" style="--c:${h.c}">${v ? '✓' : ''}</span>`).join('')}
+        <button class="sq ${hist[hi][59] ? 'on' : ''}" style="--c:${h.c}" data-h="${hi}" aria-label="Marcar hoy: ${esc(h.n)}" title="Marcar hoy">${hist[hi][59] ? '✓' : ''}</button></div></div>`).join('');
+    const hechos = hist.filter(a => a[59]).length;
+    $('chipHab') && ($('chipHab').innerHTML = `Hábitos hoy <b>${hechos}/${habs.length}</b>`);
+  }
+  $('habitos').addEventListener('click', e => { const b = e.target.closest('button[data-h]'); if (!b) return; const hi = +b.dataset.h, a = hist[hi]; a[59] = !a[59];
+    marcas[clave(hoy0)] = habs.filter((h, j) => hist[j][59]).map(h => h.n); guardar('mivida.habitos', marcas); pinta(); });
+  window._pintaHab = pinta;
+})();
+
+// ---------- Salud ----------
+(function(){
+  const N = 30, dias = Array.from({length:N}, (_, i) => addDias(hoy0, i-N+1));
+  const rd = d => rng(semilla(d) * 13);
+  let sueno = dias.map(d => { const r = rd(d); return Math.round((6.2 + r()*2.3 + ([5,6].includes(d.getDay()) ? .5 : 0))*10)/10; });
+  let pasos = dias.map((d, i) => { const r = rd(d); r(); const v = Math.round(5200 + r()*7400); return i === N-1 ? Math.round(v * Math.min(HOY.getHours()/21, 1)) : v; });
+  const base = 79.8;
+  let peso = dias.map((d, i) => { const r = rd(d); r(); r(); return Math.round((base - i*0.045 + (r()-.5)*0.6)*10)/10; });
+  const pulso = dias.map(d => { const r = rd(d); r(); r(); r(); return Math.round(58 + r()*7); });
+  // Si has apuntado días en «Ajustables», se usan solo tus datos (los días sin dato quedan vacíos).
+  const mios = leer('mivida.salud', {}), propio = Object.keys(mios).length > 0;
+  if (propio){ const de = c => dias.map(d => mios[diaClave(d)]?.[c] > 0 ? mios[diaClave(d)][c] : null);
+    sueno = de('sueno'); pasos = de('pasos'); peso = de('peso'); }
+  const hay = a => a.filter(v => v != null);
+  const s7 = sueno.slice(-7), p7 = pasos.slice(-7), et7 = dias.slice(-7).map(fSem);
+  const medS = hay(s7).length ? hay(s7).reduce((a, b) => a + b) / hay(s7).length : null;
+  const hh = v => v == null ? '—' : `${Math.floor(v)} h ${String(Math.round((v%1)*60)).padStart(2, '0')} min`;
+  const ultS = hay(sueno).at(-1), hoyP = pasos.at(-1), pesos = hay(peso), dPeso = pesos.length > 1 ? pesos.at(-1) - pesos[0] : null;
+  const cero = a => a.map(v => v ?? 0);
+  $('salud').innerHTML = `
+    <div class="hbox"><div class="k">${sueno.at(-1) != null ? 'Sueño anoche' : 'Último sueño apuntado'}</div><div class="v">${hh(ultS)}</div>
+      <div class="delta ${ultS >= 7 ? 'up' : 'down'}">Media semanal: ${hh(medS)}</div>
+      ${barras(cero(s7), et7, '#a78bfa', {meta:7.5, fmt: v => fNum1.format(v) + ' h'})}</div>
+    <div class="hbox"><div style="display:flex;justify-content:space-between;align-items:center"><div><div class="k">Pasos hoy</div><div class="v">${hoyP != null ? fNum.format(hoyP) : '—'} <small>/ 10.000</small></div>
+      <div class="delta" style="color:var(--mut)">${propio ? 'Tus datos' : `Pulso en reposo: ${pulso.at(-1)} ppm`}</div></div>${ring((hoyP || 0)/10000, '#fb923c', 'Progreso de pasos')}</div>
+      ${barras(cero(p7), et7, '#fb923c', {meta:10000, fmt: v => fNum.format(v)})}</div>
+    <div class="hbox"><div class="k">Peso</div><div class="v">${pesos.length ? fNum1.format(pesos.at(-1)) : '—'} <small>kg</small></div>
+      <div class="delta ${dPeso <= 0 ? 'up' : 'down'}">${dPeso == null ? 'Apunta al menos dos días para ver la tendencia' : `${dPeso <= 0 ? '▼' : '▲'} ${fNum1.format(Math.abs(dPeso))} kg en 30 días`}</div>
+      ${pesos.length > 1 ? linea([{v:peso, c:'#2dd4bf', area:true}], dias.map(fDiaMes), {w:320, h:110, fmt: v => fNum1.format(v)}) : ''}</div>`;
+  if (!propio) $('saludSub').textContent = 'datos de ejemplo';
+  window._salud = {sueno: sueno.at(-1), pasos: pasos.at(-1)};
+})();
+
+// ---------- Tiempo (Open-Meteo, sin cuenta) ----------
+let tiempoHTML = '<span>Buscando el tiempo…</span>';
+const CIELO = {0:['☀','Despejado'],1:['🌤','Casi despejado'],2:['⛅','Nubes y claros'],3:['☁','Nublado'],45:['🌫','Niebla'],48:['🌫','Niebla'],51:['🌦','Llovizna'],53:['🌦','Llovizna'],55:['🌦','Llovizna'],61:['🌧','Lluvia débil'],63:['🌧','Lluvia'],65:['🌧','Lluvia fuerte'],71:['🌨','Nieve débil'],73:['🌨','Nieve'],75:['🌨','Nieve fuerte'],80:['🌦','Chubascos'],81:['🌦','Chubascos'],82:['⛈','Chubascos fuertes'],95:['⛈','Tormenta'],96:['⛈','Tormenta'],99:['⛈','Tormenta']};
+function ubicacion(){
+  const madrid = {lat:40.42, lon:-3.70, sitio:'Madrid'};
+  return new Promise(ok => {
+    if (!navigator.geolocation) return ok(madrid);
+    navigator.geolocation.getCurrentPosition(
+      p => ok({lat: +p.coords.latitude.toFixed(2), lon: +p.coords.longitude.toFixed(2), sitio:'Tu zona'}), // 2 decimales: unos 1 km, no tu calle
+      () => ok(madrid), {timeout: 8000, maximumAge: 3600e3});
+  });
+}
+async function pintaTiempo(){
+  const pinta = () => { const t = $('tiempo'); if (t) t.innerHTML = tiempoHTML; };
+  pinta();
+  try {
+    const u = await ubicacion();
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${u.lat}&longitude=${u.lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=1`);
+    if (!r.ok) throw new Error(r.status);
+    const w = await r.json();
+    const [ico, txt] = CIELO[w.current.weather_code] || ['🌡', 'Tiempo'];
+    tiempoHTML = `<span class="hueco" style="border-style:solid;border-color:var(--sky)">${ico} ${esc(u.sitio)}: <b>${Math.round(w.current.temperature_2m)} °C</b>, ${esc(txt.toLowerCase())} · máx. ${Math.round(w.daily.temperature_2m_max[0])}° / mín. ${Math.round(w.daily.temperature_2m_min[0])}° · lluvia ${w.daily.precipitation_probability_max[0]} %</span>`;
+  } catch {
+    tiempoHTML = '<span>El tiempo no está disponible ahora mismo</span>';
+  }
+  pinta();
+}
+// ---------- Pestañas y Ajustables ----------
+{
+  const ver = aj => { $('vistaAjustes').hidden = !aj; $('vistaPanel').hidden = aj;
+    $('tabAjustes').setAttribute('aria-selected', aj); $('tabPanel').setAttribute('aria-selected', !aj); };
+  $('tabPanel').addEventListener('click', () => { ver(false); history.replaceState(null, '', '#panel'); });
+  $('tabAjustes').addEventListener('click', () => { ver(true); history.replaceState(null, '', '#ajustables'); });
+  if (location.hash === '#ajustables') ver(true);
+  const meses = leer('mivida.meses', {}), mesK = mesClave(hoy0), esteMes = meses[mesK] || {};
+  const nf = n => n > 0 ? new Intl.NumberFormat('es-ES', {minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits:2, useGrouping:'always'}).format(n) : '';
+  document.querySelectorAll('.nomMes').forEach(e => e.textContent = nomMes(hoy0));
+  $('presupuesto').value = nf(esteMes.pres || leer('mivida.presupuesto', null));
+  $('ingresos').value = nf(esteMes.ing);
+  $('nombre').value = leer('mivida.nombre', '');
+  // Gastos a mano
+  let cambiado = false;
+  const hoyK = `${mesK}-${String(hoy0.getDate()).padStart(2, '0')}`;
+  $('gFecha').value = hoyK;
+  $('gCat').innerHTML = window._cats.map(c => `<option>${esc(c)}</option>`).join('');
+  const pintaGastos = () => {
+    const g = leer('mivida.gastos', []).filter(x => x.fecha?.startsWith(mesK)).sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
+    $('listaGastos').innerHTML = g.length ? g.map(x => `<div class="item"><div><div class="n">${esc(x.concepto)}</div><div class="d">${esc(x.cat)} · ${esc(x.fecha.split('-').reverse().join('/'))}</div></div>
+      <div><span class="imp">${eur(x.imp)}</span><button type="button" class="hecho" data-borra="${esc(x.id)}">Quitar</button></div></div>`).join('') : '<div class="sub">Todavía no has añadido ninguno.</div>';
+  };
+  pintaGastos();
+  $('formGasto').addEventListener('submit', e => {
+    e.preventDefault();
+    const imp = aNum($('gImp').value), fecha = $('gFecha').value, concepto = $('gConcepto').value.trim();
+    if (!(imp > 0 && imp < 1e6)) return $('gastoMsg').textContent = 'Escribe el importe como una cifra, por ejemplo 12,50.';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !concepto) return $('gastoMsg').textContent = 'Falta la fecha o el concepto.';
+    guardar('mivida.gastos', [...leer('mivida.gastos', []), {id: Date.now(), fecha, concepto, cat: $('gCat').value, imp: Math.round(imp*100)/100}]);
+    cambiado = true; $('gastoMsg').textContent = `Añadido: ${concepto}, ${eur(imp)}.`;
+    $('gConcepto').value = ''; $('gImp').value = ''; pintaGastos(); $('gConcepto').focus();
+  });
+  $('listaGastos').addEventListener('click', e => { const b = e.target.closest('[data-borra]'); if (!b) return;
+    guardar('mivida.gastos', leer('mivida.gastos', []).filter(x => String(x.id) !== b.dataset.borra)); cambiado = true; pintaGastos(); });
+  // Eventos a mano (de hoy en adelante; los pasados se ocultan de la lista)
+  const fLista = f => f.split('-').reverse().join('/');
+  const pintaEventos = () => {
+    const ev = leer('mivida.eventos', []).filter(x => x.fecha >= hoyK).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
+    $('listaEventos').innerHTML = ev.length ? ev.map(x => `<div class="item"><div><div class="n">${esc(x.t)}</div><div class="d">${esc(fLista(x.fecha))} · ${esc(x.hora)}${x.l ? ' · ' + esc(x.l) : ''}</div></div>
+      <button type="button" class="hecho" data-borrae="${esc(x.id)}">Quitar</button></div>`).join('') : '<div class="sub">Todavía no has añadido ninguno: la agenda enseña los de ejemplo.</div>';
+  };
+  pintaEventos();
+  $('eFecha').value = hoyK;
+  $('formEvento').addEventListener('submit', e => {
+    e.preventDefault();
+    const t = $('eTitulo').value.trim(), fecha = $('eFecha').value, hora = $('eHora').value;
+    if (!t || !/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !/^\d{2}:\d{2}$/.test(hora)) return $('eventoMsg').textContent = 'Falta qué es, el día o la hora.';
+    guardar('mivida.eventos', [...leer('mivida.eventos', []), {id: Date.now(), fecha, hora, dur: +$('eDur').value, t, l: $('eLugar').value.trim()}]);
+    cambiado = true; $('eventoMsg').textContent = `Añadido: ${t}, ${fLista(fecha)} a las ${hora}.`;
+    $('eTitulo').value = ''; $('eLugar').value = ''; pintaEventos(); $('eTitulo').focus();
+  });
+  $('listaEventos').addEventListener('click', e => { const b = e.target.closest('[data-borrae]'); if (!b) return;
+    guardar('mivida.eventos', leer('mivida.eventos', []).filter(x => String(x.id) !== b.dataset.borrae)); cambiado = true; pintaEventos(); });
+  // Salud a mano: un registro por día; guardar otra vez el mismo día lo actualiza
+  const pintaSalud = () => {
+    const sd = leer('mivida.salud', {}), ks = Object.keys(sd).sort().reverse().slice(0, 14);
+    $('listaSalud').innerHTML = ks.length ? ks.map(k => { const x = sd[k] || {};
+      const partes = [x.sueno > 0 && fNum1.format(x.sueno) + ' h de sueño', x.pasos > 0 && fNum.format(x.pasos) + ' pasos', x.peso > 0 && fNum1.format(x.peso) + ' kg'].filter(Boolean);
+      return `<div class="item"><div><div class="n">${esc(k.split('-').reverse().join('/'))}</div><div class="d">${esc(partes.join(' · '))}</div></div>
+      <button type="button" class="hecho" data-borras="${esc(k)}">Quitar</button></div>`; }).join('') : '<div class="sub">Todavía no has apuntado ningún día: el panel enseña datos de ejemplo.</div>';
+  };
+  pintaSalud();
+  $('sFecha').value = hoyK;
+  $('formSalud').addEventListener('submit', e => {
+    e.preventDefault();
+    const k = $('sFecha').value, v = id => $(id).value.trim() === '' ? null : aNum($(id).value);
+    const su = v('sSueno'), pa = v('sPasos'), pe = v('sPeso');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return $('saludMsg').textContent = 'Elige el día.';
+    if (su == null && pa == null && pe == null) return $('saludMsg').textContent = 'Escribe al menos el sueño, los pasos o el peso.';
+    if ((su != null && !(su > 0 && su <= 24)) || (pa != null && !(pa >= 0 && pa < 200000)) || (pe != null && !(pe > 20 && pe < 400)))
+      return $('saludMsg').textContent = 'Revisa las cifras: sueño en horas (7,5), pasos (8.500) y peso en kg (78,3).';
+    const sd = leer('mivida.salud', {}), prev = sd[k] || {};
+    sd[k] = {sueno: su ?? prev.sueno ?? null, pasos: pa != null ? Math.round(pa) : prev.pasos ?? null, peso: pe ?? prev.peso ?? null};
+    guardar('mivida.salud', sd); cambiado = true;
+    $('saludMsg').textContent = `Guardado el ${k.split('-').reverse().join('/')}.`;
+    ['sSueno', 'sPasos', 'sPeso'].forEach(id => $(id).value = ''); pintaSalud();
+  });
+  $('listaSalud').addEventListener('click', e => { const b = e.target.closest('[data-borras]'); if (!b) return;
+    const sd = leer('mivida.salud', {}); delete sd[b.dataset.borras]; guardar('mivida.salud', sd); cambiado = true; pintaSalud(); });
+  // Vencimientos a mano
+  const pintaVenceAj = () => {
+    const v = leer('mivida.vencimientos', []).sort((a, b) => a.fecha.localeCompare(b.fecha));
+    $('listaVence').innerHTML = v.length ? v.map(x => `<div class="item"><div><div class="n">${esc(x.n)}</div><div class="d">${esc(x.fecha.split('-').reverse().join('/'))}${x.l ? ' · ' + esc(x.l) : ''}</div></div>
+      <div>${x.imp > 0 ? `<span class="imp">${eur(x.imp)}</span>` : ''}<button type="button" class="hecho" data-borrav="${esc(x.id)}">Quitar</button></div></div>`).join('') : '<div class="sub">Todavía no has añadido ninguno: el panel enseña los de ejemplo.</div>';
+  };
+  pintaVenceAj();
+  $('vFecha').value = hoyK;
+  $('formVence').addEventListener('submit', e => {
+    e.preventDefault();
+    const n = $('vNombre').value.trim(), fecha = $('vFecha').value, t = $('vImp').value.trim(), imp = t ? aNum(t) : null;
+    if (!n || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return $('venceMsg').textContent = 'Falta qué vence o la fecha.';
+    if (t && !(imp > 0 && imp < 1e6)) return $('venceMsg').textContent = 'Escribe el importe como una cifra, por ejemplo 412,30, o déjalo vacío.';
+    const lista = leer('mivida.vencimientos', []).filter(x => x.n !== n); // mismo nombre: se sustituye
+    guardar('mivida.vencimientos', [...lista, {id: Date.now(), n, fecha, imp: imp ? Math.round(imp*100)/100 : null, l: $('vNota').value.trim()}]);
+    guardar('mivida.hechos', leer('mivida.hechos', []).filter(x => x !== n)); // una fecha nueva vuelve a estar pendiente
+    cambiado = true; $('venceMsg').textContent = `Añadido: ${n}.`;
+    $('vNombre').value = ''; $('vImp').value = ''; $('vNota').value = ''; pintaVenceAj(); $('vNombre').focus();
+  });
+  $('listaVence').addEventListener('click', e => { const b = e.target.closest('[data-borrav]'); if (!b) return;
+    guardar('mivida.vencimientos', leer('mivida.vencimientos', []).filter(x => String(x.id) !== b.dataset.borrav)); cambiado = true; pintaVenceAj(); });
+  $('tabPanel').addEventListener('click', () => { if (cambiado) location.reload(); });
+  let lista = leer('mivida.listaHabitos', null) || ['Beber 2 litros de agua', 'Leer 20 minutos', 'Hacer ejercicio', 'Meditar 10 minutos', 'Sin pantallas después de las 23:00'];
+  const pintaLista = () => $('listaHab').innerHTML = lista.map((n, i) => `<div class="filaHab"><i style="background:${COLORES[i % COLORES.length]}"></i>
+    <input id="hab${i}" data-i="${i}" value="${esc(n)}" aria-label="Hábito ${i+1}" maxlength="60"><button type="button" class="hecho" data-quita="${i}" aria-label="Quitar ${esc(n)}">Quitar</button></div>`).join('');
+  pintaLista();
+  $('listaHab').addEventListener('input', e => { if (e.target.dataset.i) lista[+e.target.dataset.i] = e.target.value; });
+  $('listaHab').addEventListener('click', e => { const b = e.target.closest('[data-quita]'); if (b){ lista.splice(+b.dataset.quita, 1); pintaLista(); } });
+  $('masHab').addEventListener('click', () => { lista.push(''); pintaLista(); $('hab' + (lista.length-1)).focus(); });
+  $('guardarAjustes').addEventListener('click', () => {
+    const v = aNum($('presupuesto').value), ing = aNum($('ingresos').value);
+    const limpia = [...new Set(lista.map(n => n.trim()).filter(Boolean))];
+    if ($('presupuesto').value !== '' && !(v > 0)) return $('ajustesMsg').textContent = 'El presupuesto tiene que ser una cifra mayor que 0.';
+    if (!limpia.length) return $('ajustesMsg').textContent = 'Deja al menos un hábito.';
+    if ($('ingresos').value !== '' && !(ing >= 0)) return $('ajustesMsg').textContent = 'Los ingresos tienen que ser una cifra.';
+    meses[mesK] = {pres: v > 0 ? v : null, ing: ing > 0 ? ing : null};
+    guardar('mivida.meses', meses); guardar('mivida.presupuesto', null);
+    guardar('mivida.nombre', $('nombre').value.trim());
+    guardar('mivida.listaHabitos', limpia);
+    location.hash = 'panel'; location.reload();
+  });
+}
+// ---------- Copia de seguridad (hábitos, «Hecho» y modo) ----------
+{
+  const msg = t => $('copiaMsg').textContent = t;
+  $('exportar').addEventListener('click', () => {
+    const datos = {};
+    for (const k of ['mivida.habitos', 'mivida.hechos', 'mivida.modo', 'mivida.presupuesto', 'mivida.listaHabitos', 'mivida.meses', 'mivida.gastos', 'mivida.vencimientos', 'mivida.eventos', 'mivida.salud', 'mivida.nombre']) datos[k] = leer(k, null);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], {type:'application/json'}));
+    a.download = `mivida-copia-${fCorta(HOY).replaceAll('/', '-')}.json`;
+    document.body.append(a); a.click(); a.remove();
+    msg('Copia descargada. Guárdala en Documentos\\MiVida\\datos.');
+  });
+  $('importar').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const datos = JSON.parse(await f.text());
+      const ok = datos && typeof datos === 'object' && !Array.isArray(datos) && ['mivida.habitos', 'mivida.hechos', 'mivida.modo', 'mivida.presupuesto', 'mivida.listaHabitos', 'mivida.meses', 'mivida.gastos', 'mivida.vencimientos', 'mivida.eventos', 'mivida.salud', 'mivida.nombre'].some(k => k in datos) && (Array.isArray(datos['mivida.hechos']) || datos['mivida.hechos'] == null)
+        && (datos['mivida.habitos'] == null || (typeof datos['mivida.habitos'] === 'object' && !Array.isArray(datos['mivida.habitos'])));
+      if (!ok) throw new Error();
+      for (const k of ['mivida.habitos', 'mivida.hechos', 'mivida.modo', 'mivida.presupuesto', 'mivida.listaHabitos', 'mivida.meses', 'mivida.gastos', 'mivida.vencimientos', 'mivida.eventos', 'mivida.salud', 'mivida.nombre']) if (datos[k] != null) guardar(k, datos[k]);
+      location.reload();
+    } catch { msg('Ese archivo no es una copia de MiVida. No he cambiado nada.'); }
+    e.target.value = '';
+  });
+}
+// ---------- Resumen superior ----------
+(function(){
+  $('chips').innerHTML = `<span class="chip">Te quedan <b>${eur0(window._chips.queda)}</b> este mes</span><span class="chip" id="chipHab"></span>`;
+  window._pintaHab();
+  const hm = m => `${String(Math.floor(m/60)).padStart(2, '0')}:${String(m%60).padStart(2, '0')}`;
+  const dur = m => m >= 60 ? `${Math.floor(m/60)} h${m%60 ? ' ' + m%60 + ' min' : ''}` : `${m} min`;
+  window._pintaResumen = function(){
+    const evs = window._agenda, ahora = HOY.getHours()*60 + HOY.getMinutes();
+    const quedan = evs.filter(e => e.min + e.dur > ahora).length;
+    const pend = vencimientos.filter(v => !hechos.includes(v.n));
+    const urg = pend.filter(v => v.d <= 3).length;
+    // Huecos libres de 45 min o más entre ahora (o las 8:00) y las 22:00
+    const huecos = []; let c = Math.max(8*60, Math.ceil(ahora/15)*15);
+    for (const e of evs){ if (e.min - c >= 45) huecos.push([c, e.min]); c = Math.max(c, e.min + e.dur); }
+    if (22*60 - c >= 45) huecos.push([c, 22*60]);
+    const libre = huecos.reduce((a, [x, y]) => a + y - x, 0);
+    $('venceSub').textContent = `${pend.length} pendientes`;
+    $('resumen').innerHTML = `
+      <div class="big">Hoy tienes <b>${evs.length}</b> cosas en la agenda${quedan < evs.length ? ` y te quedan <b>${quedan}</b>` : ''}</div>
+      <div class="big"><b style="color:${urg ? 'var(--amber)' : 'var(--lime)'}">${urg}</b> ${urg === 1 ? 'vence' : 'vencen'} en 3 días</div>
+      <div class="huecos">${huecos.length ? `Huecos libres (${dur(libre)}): ${huecos.map(([x, y]) => `<span class="hueco">${hm(x)}–${hm(y)}</span>`).join('')}` : 'Hoy ya no te quedan huecos libres'}</div>
+      <div id="tiempo" class="huecos">${tiempoHTML}</div>`;
+  };
+  window._pintaResumen();
+  pintaTiempo();
+  // Modo claro / oscuro, recordado en este navegador
+  const raiz = document.documentElement, btn = $('modo');
+  const pon = m => { raiz.dataset.modo = m; btn.textContent = m === 'claro' ? '☾ Modo oscuro' : '☀ Modo claro'; btn.setAttribute('aria-label', 'Cambiar a ' + (m === 'claro' ? 'modo oscuro' : 'modo claro')); };
+  pon(leer('mivida.modo', 'oscuro'));
+  btn.addEventListener('click', () => { const m = raiz.dataset.modo === 'claro' ? 'oscuro' : 'claro'; pon(m); guardar('mivida.modo', m); });
+})();
+</script>
+</body>
+</html>
